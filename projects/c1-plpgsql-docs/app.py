@@ -15,17 +15,62 @@ TEMPLATES = [
     ("log_control", "Функция лог.контроля"),
 ]
 
+st.set_page_config(page_title="Отчёт по процедуре", layout="centered")
+
+st.markdown(
+    """
+    <style>
+    .block-container {
+        max-width: 680px;
+        padding-top: 5rem;
+    }
+    h1 {
+        text-align: center;
+        letter-spacing: -0.03em;
+    }
+    h1::after {
+        content: "";
+        display: block;
+        width: 56px;
+        height: 3px;
+        margin: 0.85rem auto 0;
+        border-radius: 999px;
+        background: color-mix(in srgb, currentColor 55%, transparent);
+    }
+    .intro {
+        text-align: center;
+        line-height: 1.65;
+        font-size: 1.05rem;
+        margin: 1.35rem auto 2rem auto;
+        max-width: 36rem;
+        opacity: 0.84;
+    }
+    header[data-testid="stHeader"] {
+        background: transparent;
+    }
+    .stAppDeployButton {
+        display: none;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.title("Отчёт по процедуре")
-st.write(
-    "В рамках MVP текст процедуры отправляется во внешний API DeepSeek. "
-    "Ключ читается из переменной DEEPSEEK_API_KEY и в форму не вводится."
+st.markdown(
+    '<p class="intro">'
+    "Данный агент предназначен для формирования текстового описания в формате DOCX. "
+    "Для начала работы прикрепите файл, выберите тип разработанного решения "
+    'и нажмите кнопку "Построить отчет".'
+    "</p>",
+    unsafe_allow_html=True,
 )
 
 labels = [item[1] for item in TEMPLATES]
-picked = st.selectbox("Тип шаблона", labels)
-upload = st.file_uploader("Файл .sql", type=["sql"])
+picked = st.selectbox("Выберите тип шаблона", labels)
+upload = st.file_uploader("Прикрепите файл ПО в формате .sql", type=["sql"])
 
-if st.button("Построить отчёт"):
+if st.button("Построить отчёт", type="primary"):
     if upload is None:
         st.error("Нужен файл .sql.")
     elif not os.environ.get("DEEPSEEK_API_KEY"):

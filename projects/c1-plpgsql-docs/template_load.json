@@ -1,0 +1,14 @@
+{
+  "id": "load",
+  "title": "Хранимая процедура загрузки",
+  "developer": "Иванов А.С.",
+  "technologist": "Смирнова Е.В.",
+  "github": "",
+  "model_sections": ["purpose", "logic"],
+  "blocks": [
+    {"id": "params", "title": "Входные параметры", "source": "code"},
+    {"id": "logic", "title": "Описание логики", "source": "model"},
+    {"id": "errors", "title": "Обработка ошибок", "source": "code"},
+    {"id": "tables", "title": "Используемые таблицы", "source": "code", "which": "all"}
+  ]
+}

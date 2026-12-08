@@ -11,17 +11,33 @@ SECTION_TITLES = {
 }
 
 
-def load_templates(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+TEMPLATE_FILES = {
+    "load": "template_load.json",
+    "unload": "template_unload.json",
+    "log_control": "template_log_control.json",
+}
 
 
-def fill_template(facts, template_id, templates, schema):
-    spec = templates["templates"].get(template_id)
-    if spec is None:
+def load_template(folder, template_id):
+    """Открыть JSON того типа, который выбран в форме."""
+    filename = TEMPLATE_FILES.get(template_id)
+    if filename is None:
+        return None
+    path = Path(folder) / filename
+    if not path.is_file():
+        return None
+    template = json.loads(path.read_text(encoding="utf-8"))
+    if template.get("id") != template_id:
+        return None
+    return template
+
+
+def fill_template(facts, template, schema):
+    if not template:
         return {"ok": False, "error": "unknown_template"}
 
     sections = {}
-    for section_id in spec["model_sections"]:
+    for section_id in template["model_sections"]:
         title = SECTION_TITLES.get(section_id, section_id)
         sections[section_id] = {
             "id": section_id,
@@ -33,7 +49,7 @@ def fill_template(facts, template_id, templates, schema):
         }
 
     which = "all"
-    for block in spec["blocks"]:
+    for block in template["blocks"]:
         if block["id"] == "tables":
             which = block.get("which", "all")
 
@@ -58,7 +74,7 @@ def fill_template(facts, template_id, templates, schema):
 
     call_example = ""
     return_line = ""
-    block_ids = [block["id"] for block in spec["blocks"]]
+    block_ids = [block["id"] for block in template["blocks"]]
     if "call_example" in block_ids:
         args = ", ".join(f"<{param['name']} {param['type']}>" for param in facts["params"])
         name = facts["routine"]["name"]
@@ -74,15 +90,15 @@ def fill_template(facts, template_id, templates, schema):
 
     return {
         "ok": True,
-        "template_id": template_id,
-        "template_title": spec["title"],
+        "template_id": template["id"],
+        "template_title": template["title"],
         "routine": facts["routine"],
         "meta": {
-            "github": templates.get("github", ""),
-            "developer": templates["developer"],
-            "technologist": templates["technologist"],
+            "github": template.get("github", ""),
+            "developer": template["developer"],
+            "technologist": template["technologist"],
         },
-        "blocks": spec["blocks"],
+        "blocks": template["blocks"],
         "sections": sections,
         "params": facts["params"],
         "checks": facts["checks"],

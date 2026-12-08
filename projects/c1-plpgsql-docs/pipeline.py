@@ -8,7 +8,7 @@ from agent import run_agent
 from build_docx import build_docx
 from parse import parse_procedure
 from schema_check import check_schema, load_glossary, load_schema
-from template import fill_template, load_templates
+from template import fill_template, load_template
 
 ROOT = Path(__file__).resolve().parent
 
@@ -24,8 +24,8 @@ def run(sql_path, template_id, run_dir=None, chat=None):
 
     schema = load_schema(ROOT / "data" / "schema.sql")
     glossary = load_glossary(ROOT / "glossary.json")
-    templates = load_templates(ROOT / "templates.json")
-    report = fill_template(facts, template_id, templates, schema)
+    template = load_template(ROOT, template_id)
+    report = fill_template(facts, template, schema)
     if not report["ok"]:
         return {
             "ok": False,

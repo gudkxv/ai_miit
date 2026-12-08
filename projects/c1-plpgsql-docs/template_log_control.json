@@ -1,0 +1,13 @@
+{
+  "id": "log_control",
+  "title": "Функция логического контроля",
+  "developer": "Иванов А.С.",
+  "technologist": "Смирнова Е.В.",
+  "github": "",
+  "model_sections": ["purpose", "log_control"],
+  "blocks": [
+    {"id": "log_control", "title": "Описание логического контроля", "source": "model"},
+    {"id": "tables", "title": "Заполнение системной таблицы", "source": "code", "which": "insert"},
+    {"id": "call_example", "title": "Пример вызова", "source": "code"}
+  ]
+}

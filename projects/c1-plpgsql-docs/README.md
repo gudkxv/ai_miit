@@ -152,12 +152,14 @@ app.py            форма Streamlit
 pipeline.py       запуск целиком
 parse.py          разбор plpgsql
 schema_check.py   схема, глоссарий, внешние зависимости
-template.py       каркас по templates.json
+template.py       каркас по template_<тип>.json
 review.py         проверка submit_report
 agent.py          промпт, инструменты, цикл
 build_docx.py     сборка docx
 glossary.json     смысл колонок
-templates.json    три шаблона
+template_load.json         шаблон загрузки
+template_unload.json       шаблон выгрузки
+template_log_control.json  шаблон лог.контроля
 tests/            pytest, сеть не нужна
 runs/             папки запусков
 ```
