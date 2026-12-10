@@ -47,7 +47,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "submit_report",
-            "description": "Сдать тексты разделов и замечания. Проверку делает код. После отказа исправь только отклонённое и сдай ещё раз. Сдач две.",
+            "description": "Сдать тексты разделов и замечания. Проверку делает код. purpose передавай полем text. Раздел с ячейками передавай полем items: у каждой ячейки fact_id из списка и text. После отказа исправь только отклонённое и сдай ещё раз. Сдач две.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -57,9 +57,24 @@ TOOLS = [
                             "type": "object",
                             "properties": {
                                 "id": {"type": "string"},
-                                "text": {"type": "string"},
+                                "text": {
+                                    "type": "string",
+                                    "description": "Текст purpose: одно или два предложения.",
+                                },
+                                "items": {
+                                    "type": "array",
+                                    "description": "Ячейки раздела logic или log_control. fact_id бери из списка в сообщении.",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "fact_id": {"type": "string"},
+                                            "text": {"type": "string"},
+                                        },
+                                        "required": ["fact_id", "text"],
+                                    },
+                                },
                             },
-                            "required": ["id", "text"],
+                            "required": ["id"],
                         },
                     },
                     "remarks": {
@@ -89,7 +104,11 @@ TOOLS = [
 
 
 def system_prompt(report):
-    section_ids = ", ".join(report["sections"].keys())
+    pending = _pending_ids(report)
+    if pending:
+        section_ids = ", ".join(pending)
+    else:
+        section_ids = "нет"
     return (
         "Ты пишешь разделы технического отчёта по одной программе plpgsql. Пиши по-русски.\n\n"
         f"Заполни только разделы: {section_ids}. "
@@ -98,17 +117,28 @@ def system_prompt(report):
         "Инструменты:\n"
         "- lookup_glossary — смысл колонки, если из имени он не читается. Передавай имена списком.\n"
         "- lookup_schema — колонки таблицы, если без них шаг не объяснить.\n"
-        "- submit_report — сдать тексты разделов и замечания.\n\n"
+        "- submit_report — сдать тексты разделов и замечания. "
+        "У purpose поле text. У раздела с ячейками поле items: fact_id и text.\n\n"
         "Правила приёмки. Их проверяет программа, не ты:\n"
         "- Латинское слово в тексте должно встречаться в исходнике.\n"
         "- Имя, которое ты увидел только в ответе lookup_glossary или lookup_schema, в текст не переноси.\n"
-        "- У каждого раздела из списка должен быть непустой текст.\n"
+        "- purpose — одно или два предложения в поле text.\n"
+        "- У каждой ячейки из списка свой text. fact_id не меняй и не пропускай.\n"
+        "- В text ячейки назови таблицу, вызов или имя из этого шага или этой проверки.\n"
         "- Если комментарий над шагом спорит с этим шагом, добавь замечание "
         "kind comment_contradicts_code и укажи id комментария и id шага в fact_ids. "
         "Если такого спора нет, передай remarks пустым списком.\n"
         "- После отказа исправь только отклонённые разделы и сдай ещё раз. Сдач две.\n\n"
         "Когда тексты готовы, вызови submit_report."
     )
+
+
+def _pending_ids(report):
+    ids = []
+    for section_id, section in report["sections"].items():
+        if section.get("review") == "pending":
+            ids.append(section_id)
+    return ids
 
 
 def _rules_text(report):
@@ -119,13 +149,20 @@ def _rules_text(report):
         return "\n".join(lines)
     for block in blocks:
         title = block.get("title") or block.get("id")
+        block_id = block.get("id")
         if block.get("source") == "model":
-            who = "этот текст пишешь ты"
+            lines.append(f"- {block_id}: «{title}». этот текст пишешь ты.")
+            for rule in block.get("rules") or []:
+                lines.append(f"  - {rule}")
+            sections = report.get("sections") or {}
+            section = sections.get(block_id) or {}
+            items = section.get("items") or []
+            if items:
+                lines.append("  Ячейки, верни text для каждого fact_id:")
+                for item in items:
+                    lines.append("  - " + item["label"])
         else:
-            who = "этот блок собирает программа, не пиши его"
-        lines.append(f"- {block.get('id')}: «{title}». {who}.")
-        for rule in block.get("rules") or []:
-            lines.append(f"  - {rule}")
+            lines.append(f"- {block_id}: «{title}». этот блок пишет программа.")
     return "\n".join(lines)
 
 
@@ -135,7 +172,12 @@ def user_prompt(report):
     for number, line in enumerate(report["source"].splitlines(), start=1):
         numbered.append(f"{number:4}|{line}")
     lines.append(f"Шаблон: {report['template_title']}.")
-    lines.append("Разделы для сдачи: " + ", ".join(report["sections"].keys()) + ".")
+    pending = _pending_ids(report)
+    if pending:
+        listed = ", ".join(pending)
+    else:
+        listed = "нет"
+    lines.append("Разделы для сдачи: " + listed + ".")
     lines.append("")
     lines.append(_rules_text(report))
     lines.append("")

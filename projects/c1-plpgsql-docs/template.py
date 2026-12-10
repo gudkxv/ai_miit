@@ -1,6 +1,7 @@
 """Каркас отчёта по выбранному шаблону."""
 
 import json
+import re
 from pathlib import Path
 
 
@@ -15,6 +16,15 @@ TEMPLATE_FILES = {
     "load": "template_load.json",
     "unload": "template_unload.json",
     "log_control": "template_log_control.json",
+}
+
+WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+SQL_WORDS = {
+    "select", "from", "where", "and", "or", "not", "is", "null", "in", "exists",
+    "true", "false", "as", "on", "join", "left", "right", "inner", "outer",
+    "between", "like", "ilike", "distinct", "case", "when", "then", "else", "end",
+    "into", "values", "set", "update", "insert", "delete", "with", "by", "order",
+    "group", "having", "limit", "offset", "asc", "desc", "nulls", "first", "last",
 }
 
 
@@ -36,17 +46,14 @@ def fill_template(facts, template, schema):
     if not template:
         return {"ok": False, "error": "unknown_template"}
 
+    block_by_id = {}
+    for block in template["blocks"]:
+        block_by_id[block["id"]] = block
+
     sections = {}
     for section_id in template["model_sections"]:
-        title = SECTION_TITLES.get(section_id, section_id)
-        sections[section_id] = {
-            "id": section_id,
-            "title": title,
-            "text": "",
-            "review": "pending",
-            "reason": "",
-            "unknown_names": [],
-        }
+        block = block_by_id.get(section_id) or {}
+        sections[section_id] = _make_section(section_id, block, facts)
 
     which = "all"
     for block in template["blocks"]:
@@ -118,3 +125,112 @@ def fill_template(facts, template, schema):
         "fact_ids": facts["fact_ids"],
         "source": facts["source"],
     }
+
+
+def _make_section(section_id, block, facts):
+    title = block.get("title") or SECTION_TITLES.get(section_id, section_id)
+    fill = block.get("fill") or "text"
+    section = {
+        "id": section_id,
+        "title": title,
+        "fill": fill,
+        "text": "",
+        "review": "pending",
+        "reason": "",
+        "unknown_names": [],
+    }
+    if fill == "steps":
+        items = []
+        for step in facts["steps"]:
+            items.append(_step_item(step))
+        section["items"] = items
+    elif fill == "checks":
+        items = []
+        for check in facts["checks"]:
+            items.append(_check_item(check))
+        section["items"] = items
+    if fill in ("steps", "checks") and len(section.get("items") or []) == 0:
+        section["review"] = "ok"
+    return section
+
+
+def _step_item(step):
+    return {
+        "fact_id": step["id"],
+        "label": _step_label(step),
+        "names": _step_names(step),
+        "text": "",
+    }
+
+
+def _check_item(check):
+    return {
+        "fact_id": check["id"],
+        "label": _check_label(check),
+        "names": _check_names(check),
+        "text": "",
+    }
+
+
+def _step_label(step):
+    parts = [step["id"], "строка " + _line(step.get("line")), step.get("kind") or ""]
+    tables = []
+    for table in step.get("tables") or []:
+        tables.append(table["action"] + " " + table["name"])
+    if tables:
+        parts.append("таблицы: " + ", ".join(tables))
+    message = (step.get("message") or "").strip()
+    if message:
+        parts.append(message)
+    return ", ".join(parts)
+
+
+def _check_label(check):
+    condition = " ".join((check.get("condition") or "").split())
+    return check["id"] + ", строка " + _line(check.get("line")) + ", " + condition
+
+
+def _step_names(step):
+    names = []
+    for table in step.get("tables") or []:
+        if table.get("name"):
+            names.append(table["name"])
+    for call in step.get("calls") or []:
+        if isinstance(call, str) and call:
+            names.append(call)
+        elif isinstance(call, dict) and call.get("name"):
+            names.append(call["name"])
+    for name in step.get("created") or []:
+        if name:
+            names.append(name)
+    for name in step.get("order_by") or []:
+        if name:
+            names.append(name)
+    return _unique(names)
+
+
+def _check_names(check):
+    names = []
+    for word in WORD_RE.findall(check.get("condition") or ""):
+        if word.lower() in SQL_WORDS:
+            continue
+        names.append(word)
+    return _unique(names)
+
+
+def _unique(names):
+    result = []
+    seen = set()
+    for name in names:
+        key = name.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(name)
+    return result
+
+
+def _line(value):
+    if value is None:
+        return "—"
+    return str(value)

@@ -10,6 +10,7 @@ def _report():
             "purpose": {
                 "id": "purpose",
                 "title": "Назначение",
+                "fill": "text",
                 "text": "",
                 "review": "pending",
                 "reason": "",
@@ -18,10 +19,19 @@ def _report():
             "logic": {
                 "id": "logic",
                 "title": "Описание логики",
+                "fill": "steps",
                 "text": "",
                 "review": "pending",
                 "reason": "",
                 "unknown_names": [],
+                "items": [
+                    {
+                        "fact_id": "step_1",
+                        "label": "step_1, строка 21, sql, таблицы: select msg_inbox",
+                        "names": ["msg_inbox"],
+                        "text": "",
+                    }
+                ],
             },
         },
         "model_remarks": [],
@@ -35,7 +45,12 @@ def test_invented_name_is_rejected_and_second_submit_closes_it():
         report,
         [
             {"id": "purpose", "text": "Пишет в NotARealName."},
-            {"id": "logic", "text": "Читает msg_inbox и пишет wagon_disloc."},
+            {
+                "id": "logic",
+                "items": [
+                    {"fact_id": "step_1", "text": "Читает msg_inbox и пишет wagon_disloc."}
+                ],
+            },
         ],
         [],
     )
@@ -55,6 +70,7 @@ def test_invented_name_is_rejected_and_second_submit_closes_it():
     assert report["sections"]["purpose"]["text"] == ""
     assert report["close_remarks"][0]["kind"] == "unknown_name"
     assert report["sections"]["logic"]["review"] == "ok"
+    assert report["sections"]["logic"]["items"][0]["text"].startswith("Читает msg_inbox")
 
 
 def test_unknown_fact_id_is_rejected():
@@ -63,7 +79,7 @@ def test_unknown_fact_id_is_rejected():
         report,
         [
             {"id": "purpose", "text": "Принимает сообщение."},
-            {"id": "logic", "text": "Читает msg_inbox."},
+            {"id": "logic", "items": [{"fact_id": "step_1", "text": "Читает msg_inbox."}]},
         ],
         [
             {
@@ -83,3 +99,53 @@ def test_empty_submission_does_not_count():
     result = submit_report(report, [], [])
     assert result["error"] == "empty_submission"
     assert report["submission"] == 0
+
+
+def test_missing_step_is_rejected():
+    report = _report()
+    result = submit_report(
+        report,
+        [
+            {"id": "purpose", "text": "Принимает сообщение."},
+            {"id": "logic", "items": []},
+        ],
+        [],
+    )
+    assert result["ok"] is False
+    assert result["rejected"][0]["id"] == "logic"
+    assert result["rejected"][0]["reason"] == "missing_point"
+    assert result["rejected"][0]["missing"] == ["step_1"]
+
+
+def test_step_text_about_another_table_is_rejected():
+    report = _report()
+    result = submit_report(
+        report,
+        [
+            {"id": "purpose", "text": "Принимает сообщение."},
+            {
+                "id": "logic",
+                "items": [{"fact_id": "step_1", "text": "Пишет в wagon_disloc."}],
+            },
+        ],
+        [],
+    )
+    assert result["ok"] is False
+    assert result["rejected"][0]["reason"] == "off_fact"
+    assert result["rejected"][0]["fact_id"] == "step_1"
+    assert report["sections"]["logic"]["items"][0]["text"] == ""
+
+
+def test_purpose_longer_than_two_sentences_is_rejected():
+    report = _report()
+    result = submit_report(
+        report,
+        [
+            {"id": "purpose", "text": "Раз. Два. Три."},
+            {"id": "logic", "items": [{"fact_id": "step_1", "text": "Читает msg_inbox."}]},
+        ],
+        [],
+    )
+    assert result["ok"] is False
+    assert result["rejected"][0]["id"] == "purpose"
+    assert result["rejected"][0]["reason"] == "too_long"

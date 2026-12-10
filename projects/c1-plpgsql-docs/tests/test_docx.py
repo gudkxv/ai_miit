@@ -36,6 +36,11 @@ def test_load_docx_has_errors_without_model(tmp_path):
     assert "WHEN others" in text
     assert "msg_inbox" in text
     assert "текст не сдан" in text
+    assert "step_1" in text
+    logic = result["report"]["sections"]["logic"]
+    assert logic["fill"] == "steps"
+    assert logic["items"][0]["fact_id"] == "step_1"
+    assert "msg_inbox" in logic["items"][0]["names"]
 
 
 def test_unload_docx_has_output_columns(tmp_path):
@@ -67,3 +72,5 @@ def test_log_control_docx_has_call_and_inserts(tmp_path):
     assert "gu12_order_hist" in text
     assert "В схеме нет функции fn_notify_dispatcher." in text
     assert "ref_client" not in text
+    assert "chk_1" in text
+    assert result["report"]["sections"]["log_control"]["fill"] == "checks"

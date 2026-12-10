@@ -31,9 +31,9 @@ def build_docx(report, path):
         if block_id == "params":
             _params(doc, report)
         elif block_id == "logic":
-            doc.add_paragraph(_model_text(report, "logic"))
+            _write_model_section(doc, report, "logic")
         elif block_id == "log_control":
-            doc.add_paragraph(_model_text(report, "log_control"))
+            _write_model_section(doc, report, "log_control")
         elif block_id == "errors":
             _errors(doc, report)
         elif block_id == "tables":
@@ -63,6 +63,35 @@ def _center(doc, text, bold):
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     run = paragraph.add_run(text or "")
     run.bold = bold
+
+
+def _write_model_section(doc, report, section_id):
+    section = report["sections"].get(section_id)
+    if section is None:
+        doc.add_paragraph("текст не сдан")
+        return
+    if "items" in section:
+        _write_items(doc, section)
+        return
+    doc.add_paragraph(_model_text(report, section_id))
+
+
+def _write_items(doc, section):
+    items = section.get("items") or []
+    if section.get("review") == "closed":
+        doc.add_paragraph("раздел закрыт проверкой")
+        return
+    if not items:
+        doc.add_paragraph("в коде нет")
+        return
+    ready = section.get("review") == "ok"
+    for item in items:
+        doc.add_paragraph(item.get("label") or item.get("fact_id") or "")
+        text = (item.get("text") or "").strip()
+        if ready and text:
+            doc.add_paragraph(text)
+        else:
+            doc.add_paragraph("текст не сдан")
 
 
 def _model_text(report, section_id):

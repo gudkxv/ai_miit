@@ -2,7 +2,9 @@ from docx import Document
 
 from agent import dispatch
 from conftest import PROCEDURES
+from parse import parse_procedure
 from pipeline import run
+from template import _step_names
 
 
 def _scripted(answers):
@@ -33,6 +35,21 @@ def _submit(sections, remarks=None):
     }
 
 
+def _logic_items(sql_name, first_text=None):
+    facts = parse_procedure(PROCEDURES / sql_name)
+    items = []
+    for index, step in enumerate(facts["steps"]):
+        names = _step_names(step)
+        if index == 0 and first_text:
+            text = first_text
+        elif names:
+            text = "Работает с " + names[0] + "."
+        else:
+            text = "Пишет сообщение в журнал."
+        items.append({"fact_id": step["id"], "text": text})
+    return items
+
+
 def _text(path):
     doc = Document(path)
     return "\n".join(paragraph.text for paragraph in doc.paragraphs)
@@ -44,13 +61,19 @@ def test_fake_model_submits_once_and_stops(tmp_path):
             _submit(
                 [
                     {"id": "purpose", "text": "Процедура принимает сообщение о вагонной операции."},
-                    {"id": "logic", "text": "Читает msg_inbox и обновляет wagon_disloc."},
+                    {
+                        "id": "logic",
+                        "items": _logic_items(
+                            "01_accept_disloc_message.sql",
+                            "Читает msg_inbox и обновляет wagon_disloc.",
+                        ),
+                    },
                 ]
             ),
             _submit(
                 [
                     {"id": "purpose", "text": "Этот второй вызов не должен случиться."},
-                    {"id": "logic", "text": "И этот тоже."},
+                    {"id": "logic", "items": []},
                 ]
             ),
         ]
@@ -65,7 +88,8 @@ def test_fake_model_submits_once_and_stops(tmp_path):
     assert chat.count() == 1
     text = _text(result["docx_path"])
     assert "принимает сообщение о вагонной операции" in text
-    assert "msg_inbox" in text
+    assert "Читает msg_inbox и обновляет wagon_disloc." in text
+    assert "step_1" in text
 
 
 def test_fake_model_fixes_unknown_name(tmp_path):
@@ -74,7 +98,13 @@ def test_fake_model_fixes_unknown_name(tmp_path):
             _submit(
                 [
                     {"id": "purpose", "text": "Пишет в NotARealName."},
-                    {"id": "logic", "text": "Читает msg_inbox."},
+                    {
+                        "id": "logic",
+                        "items": _logic_items(
+                            "01_accept_disloc_message.sql",
+                            "Читает msg_inbox.",
+                        ),
+                    },
                 ]
             ),
             _submit([{"id": "purpose", "text": "Принимает сообщение из очереди."}]),
