@@ -93,7 +93,8 @@ def system_prompt(report):
     return (
         "Ты пишешь разделы технического отчёта по одной программе plpgsql. Пиши по-русски.\n\n"
         f"Заполни только разделы: {section_ids}. "
-        "Остальные блоки отчёта собирает программа, их не пиши.\n\n"
+        "Остальные блоки отчёта собирает программа, их не пиши. "
+        "Как оформить каждый блок, написано в списке «Блоки отчёта».\n\n"
         "Инструменты:\n"
         "- lookup_glossary — смысл колонки, если из имени он не читается. Передавай имена списком.\n"
         "- lookup_schema — колонки таблицы, если без них шаг не объяснить.\n"
@@ -110,6 +111,24 @@ def system_prompt(report):
     )
 
 
+def _rules_text(report):
+    lines = ["Блоки отчёта:"]
+    blocks = report.get("blocks") or []
+    if not blocks:
+        lines.append("- нет")
+        return "\n".join(lines)
+    for block in blocks:
+        title = block.get("title") or block.get("id")
+        if block.get("source") == "model":
+            who = "этот текст пишешь ты"
+        else:
+            who = "этот блок собирает программа, не пиши его"
+        lines.append(f"- {block.get('id')}: «{title}». {who}.")
+        for rule in block.get("rules") or []:
+            lines.append(f"  - {rule}")
+    return "\n".join(lines)
+
+
 def user_prompt(report):
     lines = []
     numbered = []
@@ -117,6 +136,8 @@ def user_prompt(report):
         numbered.append(f"{number:4}|{line}")
     lines.append(f"Шаблон: {report['template_title']}.")
     lines.append("Разделы для сдачи: " + ", ".join(report["sections"].keys()) + ".")
+    lines.append("")
+    lines.append(_rules_text(report))
     lines.append("")
     lines.append("Комментарии до CREATE:")
     if report["header_comments"]:
