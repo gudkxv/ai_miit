@@ -42,11 +42,14 @@ def _logic_items(sql_name, first_text=None):
         names = _step_names(step)
         if index == 0 and first_text:
             text = first_text
+            title = "Первый шаг"
         elif names:
             text = "Работает с " + names[0] + "."
+            title = "Работа с " + names[0]
         else:
             text = "Пишет сообщение в журнал."
-        items.append({"fact_id": step["id"], "text": text})
+            title = "Сообщение в журнал"
+        items.append({"fact_id": step["id"], "title": title, "text": text})
     return items
 
 
@@ -89,7 +92,8 @@ def test_fake_model_submits_once_and_stops(tmp_path):
     text = _text(result["docx_path"])
     assert "принимает сообщение о вагонной операции" in text
     assert "Читает msg_inbox и обновляет wagon_disloc." in text
-    assert "step_1" in text
+    assert "1. Первый шаг" in text
+    assert "Реализовано с помощью запроса:" in text
 
 
 def test_fake_model_fixes_unknown_name(tmp_path):

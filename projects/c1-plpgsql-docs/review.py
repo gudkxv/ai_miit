@@ -162,6 +162,7 @@ def _check_items(section, payload, allowed):
     for item in section["items"]:
         expected.append(item["fact_id"])
     texts = {}
+    titles = {}
     got = []
     for raw in raw_items:
         if not isinstance(raw, dict) or "fact_id" not in raw:
@@ -169,6 +170,7 @@ def _check_items(section, payload, allowed):
         fact_id = raw["fact_id"]
         got.append(fact_id)
         texts[fact_id] = raw.get("text") or ""
+        titles[fact_id] = raw.get("title") or ""
 
     expected_set = set(expected)
     got_set = set(got)
@@ -188,8 +190,20 @@ def _check_items(section, payload, allowed):
         reason = "missing_point" if missing else "extra_point"
         return {"reason": reason, "missing": missing, "extra": extra}
 
+    need_title = section.get("fill") == "steps"
     for item in section["items"]:
         text = texts[item["fact_id"]]
+        title = titles[item["fact_id"]]
+        if need_title:
+            if not str(title).strip():
+                return {"reason": "no_text", "fact_id": item["fact_id"]}
+            unknown_title = unknown_words(title, allowed)
+            if unknown_title:
+                return {
+                    "reason": "unknown_names",
+                    "unknown_names": unknown_title,
+                    "fact_id": item["fact_id"],
+                }
         if not str(text).strip():
             return {"reason": "no_text", "fact_id": item["fact_id"]}
         unknown = unknown_words(text, allowed)
@@ -226,11 +240,15 @@ def _sentence_marks(text):
 def _accept(section, payload):
     if "items" in section:
         texts = {}
+        titles = {}
         for raw in payload.get("items") or []:
             if isinstance(raw, dict) and "fact_id" in raw:
                 texts[raw["fact_id"]] = str(raw.get("text") or "").strip()
+                titles[raw["fact_id"]] = str(raw.get("title") or "").strip()
         for item in section["items"]:
             item["text"] = texts[item["fact_id"]]
+            if section.get("fill") == "steps":
+                item["title"] = titles[item["fact_id"]]
         section["text"] = ""
     else:
         section["text"] = str(payload.get("text") or "").strip()
@@ -246,6 +264,8 @@ def _reject(section, reason, unknown):
     section["text"] = ""
     for item in section.get("items") or []:
         item["text"] = ""
+        if "title" in item:
+            item["title"] = ""
 
 
 def _check_remark(remark, known_ids, allowed):

@@ -27,6 +27,8 @@ def test_load_docx_has_errors_without_model(tmp_path):
     )
     assert result["ok"] is True
     text = _text(result["docx_path"])
+    assert "Процедура загрузки" in text
+    assert text.index("Процедура загрузки") < text.index("proc_accept_disloc_message")
     assert "proc_accept_disloc_message" in text
     assert "Иванов А.С." in text
     assert "Смирнова Е.В." in text
@@ -36,11 +38,13 @@ def test_load_docx_has_errors_without_model(tmp_path):
     assert "WHEN others" in text
     assert "msg_inbox" in text
     assert "текст не сдан" in text
-    assert "step_1" in text
+    assert "Строка 21" in text
+    assert "Реализовано с помощью запроса:" in text
     logic = result["report"]["sections"]["logic"]
     assert logic["fill"] == "steps"
     assert logic["items"][0]["fact_id"] == "step_1"
     assert "msg_inbox" in logic["items"][0]["names"]
+    assert "msg_inbox" in logic["items"][0]["code"]
 
 
 def test_unload_docx_has_output_columns(tmp_path):
@@ -51,6 +55,7 @@ def test_unload_docx_has_output_columns(tmp_path):
         chat=None,
     )
     text = _text(result["docx_path"])
+    assert "Процедура выгрузки" in text
     assert "fact_wagons" in text
     assert "deviation_pct" in text
     assert "Выходные данные" in text
@@ -66,6 +71,7 @@ def test_log_control_docx_has_call_and_inserts(tmp_path):
         chat=None,
     )
     text = _text(result["docx_path"])
+    assert "Функция лог.контроля" in text
     assert "fn_register_gu12_order" in text
     assert "Возвращает bigint" in text
     assert "gu12_order" in text

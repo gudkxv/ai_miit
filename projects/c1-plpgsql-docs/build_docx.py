@@ -8,6 +8,9 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 def build_docx(report, path):
     doc = Document()
+    kind = report.get("doc_kind") or ""
+    if kind:
+        _center(doc, kind, bold=True)
     _center(doc, report["routine"]["name"], bold=True)
     _center(doc, _model_text(report, "purpose"), bold=True)
 
@@ -78,6 +81,9 @@ def _write_model_section(doc, report, section_id):
 
 def _write_items(doc, section):
     items = section.get("items") or []
+    if section.get("fill") == "steps":
+        _write_step_items(doc, section, items)
+        return
     if section.get("review") == "closed":
         doc.add_paragraph("раздел закрыт проверкой")
         return
@@ -92,6 +98,34 @@ def _write_items(doc, section):
             doc.add_paragraph(text)
         else:
             doc.add_paragraph("текст не сдан")
+
+
+def _write_step_items(doc, section, items):
+    if not items:
+        doc.add_paragraph("в коде нет")
+        return
+    ready = section.get("review") == "ok"
+    closed = section.get("review") == "closed"
+    for number, item in enumerate(items, start=1):
+        title = (item.get("title") or "").strip()
+        if ready and title:
+            heading = str(number) + ". " + title
+        else:
+            heading = str(number) + "."
+        doc.add_heading(heading, level=2)
+        doc.add_paragraph("Строка " + _line(item.get("line")))
+        text = (item.get("text") or "").strip()
+        if closed:
+            doc.add_paragraph("раздел закрыт проверкой")
+        elif ready and text:
+            doc.add_paragraph(text)
+        else:
+            doc.add_paragraph("текст не сдан")
+        code = (item.get("code") or "").strip()
+        if code:
+            caption = item.get("code_caption") or "Реализовано с помощью запроса:"
+            doc.add_paragraph(caption)
+            doc.add_paragraph(code)
 
 
 def _model_text(report, section_id):

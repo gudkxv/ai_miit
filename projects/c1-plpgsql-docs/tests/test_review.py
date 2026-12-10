@@ -29,6 +29,7 @@ def _report():
                         "fact_id": "step_1",
                         "label": "step_1, строка 21, sql, таблицы: select msg_inbox",
                         "names": ["msg_inbox"],
+                        "title": "",
                         "text": "",
                     }
                 ],
@@ -48,7 +49,11 @@ def test_invented_name_is_rejected_and_second_submit_closes_it():
             {
                 "id": "logic",
                 "items": [
-                    {"fact_id": "step_1", "text": "Читает msg_inbox и пишет wagon_disloc."}
+                    {
+                        "fact_id": "step_1",
+                        "title": "Чтение сообщения",
+                        "text": "Читает msg_inbox и пишет wagon_disloc.",
+                    }
                 ],
             },
         ],
@@ -71,6 +76,7 @@ def test_invented_name_is_rejected_and_second_submit_closes_it():
     assert report["close_remarks"][0]["kind"] == "unknown_name"
     assert report["sections"]["logic"]["review"] == "ok"
     assert report["sections"]["logic"]["items"][0]["text"].startswith("Читает msg_inbox")
+    assert report["sections"]["logic"]["items"][0]["title"] == "Чтение сообщения"
 
 
 def test_unknown_fact_id_is_rejected():
@@ -79,7 +85,16 @@ def test_unknown_fact_id_is_rejected():
         report,
         [
             {"id": "purpose", "text": "Принимает сообщение."},
-            {"id": "logic", "items": [{"fact_id": "step_1", "text": "Читает msg_inbox."}]},
+            {
+                "id": "logic",
+                "items": [
+                    {
+                        "fact_id": "step_1",
+                        "title": "Чтение сообщения",
+                        "text": "Читает msg_inbox.",
+                    }
+                ],
+            },
         ],
         [
             {
@@ -125,7 +140,13 @@ def test_step_text_about_another_table_is_rejected():
             {"id": "purpose", "text": "Принимает сообщение."},
             {
                 "id": "logic",
-                "items": [{"fact_id": "step_1", "text": "Пишет в wagon_disloc."}],
+                "items": [
+                    {
+                        "fact_id": "step_1",
+                        "title": "Запись дислокации",
+                        "text": "Пишет в wagon_disloc.",
+                    }
+                ],
             },
         ],
         [],
@@ -142,10 +163,37 @@ def test_purpose_longer_than_two_sentences_is_rejected():
         report,
         [
             {"id": "purpose", "text": "Раз. Два. Три."},
-            {"id": "logic", "items": [{"fact_id": "step_1", "text": "Читает msg_inbox."}]},
+            {
+                "id": "logic",
+                "items": [
+                    {
+                        "fact_id": "step_1",
+                        "title": "Чтение сообщения",
+                        "text": "Читает msg_inbox.",
+                    }
+                ],
+            },
         ],
         [],
     )
     assert result["ok"] is False
     assert result["rejected"][0]["id"] == "purpose"
     assert result["rejected"][0]["reason"] == "too_long"
+
+
+def test_step_without_title_is_rejected():
+    report = _report()
+    result = submit_report(
+        report,
+        [
+            {"id": "purpose", "text": "Принимает сообщение."},
+            {
+                "id": "logic",
+                "items": [{"fact_id": "step_1", "title": "", "text": "Читает msg_inbox."}],
+            },
+        ],
+        [],
+    )
+    assert result["ok"] is False
+    assert result["rejected"][0]["reason"] == "no_text"
+    assert result["rejected"][0]["fact_id"] == "step_1"

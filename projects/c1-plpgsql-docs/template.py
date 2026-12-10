@@ -99,6 +99,7 @@ def fill_template(facts, template, schema):
         "ok": True,
         "template_id": template["id"],
         "template_title": template["title"],
+        "doc_kind": template.get("doc_kind") or "",
         "routine": facts["routine"],
         "meta": {
             "github": template.get("github", ""),
@@ -155,12 +156,24 @@ def _make_section(section_id, block, facts):
 
 
 def _step_item(step):
+    code, caption = _step_code(step)
     return {
         "fact_id": step["id"],
         "label": _step_label(step),
         "names": _step_names(step),
+        "line": step.get("line"),
+        "code": code,
+        "code_caption": caption,
+        "title": "",
         "text": "",
     }
+
+
+def _step_code(step):
+    if step.get("kind") == "notice":
+        message = step.get("message") or ""
+        return "RAISE NOTICE '" + message + "'", "Реализовано с помощью оператора:"
+    return (step.get("sql") or "").strip(), "Реализовано с помощью запроса:"
 
 
 def _check_item(check):

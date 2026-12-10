@@ -47,7 +47,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "submit_report",
-            "description": "Сдать тексты разделов и замечания. Проверку делает код. purpose передавай полем text. Раздел с ячейками передавай полем items: у каждой ячейки fact_id из списка и text. После отказа исправь только отклонённое и сдай ещё раз. Сдач две.",
+            "description": "Сдать тексты разделов и замечания. Проверку делает код. purpose передавай полем text. У logic в items передай fact_id, title и text. У log_control в items передай fact_id и text. После отказа исправь только отклонённое и сдай ещё раз. Сдач две.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -68,6 +68,10 @@ TOOLS = [
                                         "type": "object",
                                         "properties": {
                                             "fact_id": {"type": "string"},
+                                            "title": {
+                                                "type": "string",
+                                                "description": "Короткий заголовок шага logic. Для log_control не передавай.",
+                                            },
                                             "text": {"type": "string"},
                                         },
                                         "required": ["fact_id", "text"],
@@ -118,12 +122,14 @@ def system_prompt(report):
         "- lookup_glossary — смысл колонки, если из имени он не читается. Передавай имена списком.\n"
         "- lookup_schema — колонки таблицы, если без них шаг не объяснить.\n"
         "- submit_report — сдать тексты разделов и замечания. "
-        "У purpose поле text. У раздела с ячейками поле items: fact_id и text.\n\n"
+        "У purpose поле text. У logic в items поля fact_id, title и text. "
+        "У log_control в items поля fact_id и text.\n\n"
         "Правила приёмки. Их проверяет программа, не ты:\n"
         "- Латинское слово в тексте должно встречаться в исходнике.\n"
         "- Имя, которое ты увидел только в ответе lookup_glossary или lookup_schema, в текст не переноси.\n"
         "- purpose — одно или два предложения в поле text.\n"
-        "- У каждой ячейки из списка свой text. fact_id не меняй и не пропускай.\n"
+        "- У ячейки logic передай title и text. title — короткая фраза о смысле шага, без номера строки и без текста запроса.\n"
+        "- У ячейки log_control передай text. fact_id не меняй и не пропускай.\n"
         "- В text ячейки назови таблицу, вызов или имя из этого шага или этой проверки.\n"
         "- Если комментарий над шагом спорит с этим шагом, добавь замечание "
         "kind comment_contradicts_code и укажи id комментария и id шага в fact_ids. "
@@ -157,7 +163,11 @@ def _rules_text(report):
             sections = report.get("sections") or {}
             section = sections.get(block_id) or {}
             items = section.get("items") or []
-            if items:
+            if items and section.get("fill") == "steps":
+                lines.append("  Ячейки logic. Для каждой верни title и text, fact_id не меняй:")
+                for item in items:
+                    lines.append("  - " + item["label"])
+            elif items:
                 lines.append("  Ячейки, верни text для каждого fact_id:")
                 for item in items:
                     lines.append("  - " + item["label"])
