@@ -181,6 +181,30 @@ def test_purpose_longer_than_two_sentences_is_rejected():
     assert result["rejected"][0]["reason"] == "too_long"
 
 
+def test_semicolon_in_logic_text_is_rejected():
+    report = _report()
+    result = submit_report(
+        report,
+        [
+            {"id": "purpose", "text": "Принимает сообщение."},
+            {
+                "id": "logic",
+                "items": [
+                    {
+                        "fact_id": "step_1",
+                        "title": "Чтение сообщения",
+                        "text": "Читает msg_inbox; пишет wagon_disloc.",
+                    }
+                ],
+            },
+        ],
+        [],
+    )
+    assert result["ok"] is False
+    assert result["rejected"][0]["reason"] == "semicolon"
+    assert result["rejected"][0]["fact_id"] == "step_1"
+
+
 def test_step_without_title_is_rejected():
     report = _report()
     result = submit_report(

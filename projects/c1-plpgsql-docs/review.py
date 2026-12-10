@@ -12,6 +12,7 @@ CLOSE_KIND = {
     "missing_point": "missing_point",
     "extra_point": "extra_point",
     "no_text": "no_text",
+    "semicolon": "semicolon",
 }
 
 
@@ -204,6 +205,8 @@ def _check_items(section, payload, allowed):
                     "unknown_names": unknown_title,
                     "fact_id": item["fact_id"],
                 }
+            if ";" in str(title):
+                return {"reason": "semicolon", "fact_id": item["fact_id"]}
         if not str(text).strip():
             return {"reason": "no_text", "fact_id": item["fact_id"]}
         unknown = unknown_words(text, allowed)
@@ -213,6 +216,8 @@ def _check_items(section, payload, allowed):
                 "unknown_names": unknown,
                 "fact_id": item["fact_id"],
             }
+        if need_title and ";" in str(text):
+            return {"reason": "semicolon", "fact_id": item["fact_id"]}
         if not _mentions(text, item.get("names") or []):
             return {"reason": "off_fact", "fact_id": item["fact_id"]}
     return None
@@ -298,4 +303,9 @@ def _close_text(section, kind):
         return f"Раздел «{title}» закрыт: не хватает ячеек."
     if kind == "extra_point":
         return f"Раздел «{title}» закрыт: в сдаче есть лишние ячейки."
+    if kind == "semicolon":
+        return (
+            f"Раздел «{title}» закрыт: в тексте есть точка с запятой. "
+            "Каждую мысль пиши отдельным предложением."
+        )
     return f"Раздел «{title}» закрыт: текст не сдан."
