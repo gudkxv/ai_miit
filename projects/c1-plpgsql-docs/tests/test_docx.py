@@ -40,6 +40,14 @@ def test_load_docx_has_errors_without_model(tmp_path):
     assert "текст не сдан" in text
     assert "Строка 21" in text
     assert "Реализовано с помощью запроса:" in text
+    sql_block = None
+    for paragraph in Document(result["docx_path"]).paragraphs:
+        if "FROM msg_inbox" in paragraph.text and paragraph.runs:
+            sql_block = paragraph
+            break
+    assert sql_block is not None
+    assert sql_block.runs[0].font.name == "Courier New"
+    assert "SELECT payload" in sql_block.text
     logic = result["report"]["sections"]["logic"]
     assert logic["fill"] == "steps"
     assert logic["items"][0]["fact_id"] == "step_1"

@@ -4,6 +4,10 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Cm, Pt, RGBColor
+from pglast import prettify
 
 
 def build_docx(report, path):
@@ -125,7 +129,93 @@ def _write_step_items(doc, section, items):
         if code:
             caption = item.get("code_caption") or "Реализовано с помощью запроса:"
             doc.add_paragraph(caption)
-            doc.add_paragraph(code)
+            if "запроса" in caption:
+                shown = _pretty_sql(code)
+            else:
+                shown = code
+            _code_block(doc, shown)
+
+
+def _pretty_sql(sql):
+    text = sql.strip().rstrip(";")
+    try:
+        return prettify(text).strip()
+    except Exception:
+        pass
+    try:
+        pretty = prettify("SELECT 1 WHERE " + text).strip()
+    except Exception:
+        return text
+    prefix = "SELECT 1\nWHERE "
+    if not pretty.startswith(prefix):
+        return text
+    return _align_open_paren(_dedent(pretty[len(prefix):]))
+
+
+def _dedent(text):
+    lines = text.splitlines()
+    cuts = []
+    for line in lines:
+        if line.strip():
+            cuts.append(len(line) - len(line.lstrip(" ")))
+    if not cuts:
+        return text
+    cut = min(cuts)
+    result = []
+    for line in lines:
+        if line.strip():
+            result.append(line[cut:])
+        else:
+            result.append("")
+    return "\n".join(result)
+
+
+def _align_open_paren(text):
+    lines = text.splitlines()
+    if len(lines) < 2:
+        return text
+    open_at = lines[0].find("(")
+    if open_at < 0:
+        return text
+    second_indent = len(lines[1]) - len(lines[1].lstrip(" "))
+    shift = second_indent - (open_at + 1)
+    if shift <= 0:
+        return text
+    result = [lines[0]]
+    for line in lines[1:]:
+        if line.startswith(" " * shift):
+            result.append(line[shift:])
+        else:
+            result.append(line)
+    return "\n".join(result)
+
+
+def _code_block(doc, text):
+    paragraph = doc.add_paragraph()
+    paragraph.paragraph_format.left_indent = Cm(0.4)
+    paragraph.paragraph_format.space_before = Pt(2)
+    paragraph.paragraph_format.space_after = Pt(8)
+    _shade(paragraph, "F3F4F6")
+    lines = text.splitlines()
+    if not lines:
+        lines = [""]
+    for index, line in enumerate(lines):
+        run = paragraph.add_run(line)
+        run.font.name = "Courier New"
+        run.font.size = Pt(10)
+        run.font.color.rgb = RGBColor(0x1F, 0x29, 0x37)
+        if index < len(lines) - 1:
+            run.add_break()
+    return paragraph
+
+
+def _shade(paragraph, color):
+    props = paragraph._p.get_or_add_pPr()
+    shade = OxmlElement("w:shd")
+    shade.set(qn("w:val"), "clear")
+    shade.set(qn("w:color"), "auto")
+    shade.set(qn("w:fill"), color)
+    props.append(shade)
 
 
 def _model_text(report, section_id):
