@@ -66,8 +66,7 @@ def submit_report(report, sections, remarks):
                 "fact_ids": list(remark["fact_ids"]),
                 "text": str(remark["text"]).strip(),
             }
-            if item not in report["model_remarks"]:
-                report["model_remarks"].append(item)
+            _save_remark(report, item)
             continue
         problem["index"] = index
         bad_remarks.append(problem)
@@ -273,6 +272,16 @@ def _reject(section, reason, unknown):
             item["title"] = ""
 
 
+def _save_remark(report, item):
+    new_ids = sorted(item["fact_ids"])
+    for index, old in enumerate(report["model_remarks"]):
+        old_ids = sorted(old["fact_ids"])
+        if old["kind"] == item["kind"] and old_ids == new_ids:
+            report["model_remarks"][index] = item
+            return
+    report["model_remarks"].append(item)
+
+
 def _check_remark(remark, known_ids, allowed):
     if not isinstance(remark, dict):
         return {"reason": "unknown_kind"}
@@ -285,7 +294,11 @@ def _check_remark(remark, known_ids, allowed):
     if not fact_ids or missing:
         return {"reason": "unknown_fact_ids", "unknown_fact_ids": missing}
     text = remark.get("text") or ""
-    unknown = unknown_words(text, allowed)
+    # step_10 и c83 — номера из разбора, их нет в исходнике процедуры.
+    allowed_in_remark = set(allowed)
+    for fact_id in known_ids:
+        allowed_in_remark.add(str(fact_id).lower())
+    unknown = unknown_words(text, allowed_in_remark)
     if not str(text).strip() or unknown:
         return {"reason": "unknown_names", "unknown_names": unknown}
     return None

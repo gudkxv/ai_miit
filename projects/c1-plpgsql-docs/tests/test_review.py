@@ -79,6 +79,74 @@ def test_invented_name_is_rejected_and_second_submit_closes_it():
     assert report["sections"]["logic"]["items"][0]["title"] == "Чтение сообщения"
 
 
+def _ok_sections():
+    return [
+        {"id": "purpose", "text": "Принимает сообщение."},
+        {
+            "id": "logic",
+            "items": [
+                {
+                    "fact_id": "step_1",
+                    "title": "Чтение сообщения",
+                    "text": "Читает msg_inbox.",
+                }
+            ],
+        },
+    ]
+
+
+def test_remark_may_name_fact_ids():
+    report = _report()
+    result = submit_report(
+        report,
+        _ok_sections(),
+        [
+            {
+                "kind": "comment_contradicts_code",
+                "fact_ids": ["c13", "step_1"],
+                "text": "Комментарий c13 спорит с step_1: код пишет в wagon_disloc.",
+            }
+        ],
+    )
+    assert result["ok"] is True
+    assert result["bad_remarks"] == []
+    assert len(report["model_remarks"]) == 1
+    assert "c13" in report["model_remarks"][0]["text"]
+
+
+def test_invented_name_in_remark_is_still_rejected():
+    report = _report()
+    result = submit_report(
+        report,
+        _ok_sections(),
+        [
+            {
+                "kind": "comment_contradicts_code",
+                "fact_ids": ["c13", "step_1"],
+                "text": "Комментарий c13 ссылается на GhostTable.",
+            }
+        ],
+    )
+    assert result["ok"] is False
+    assert result["bad_remarks"][0]["reason"] == "unknown_names"
+    assert result["bad_remarks"][0]["unknown_names"] == ["GhostTable"]
+    assert report["model_remarks"] == []
+
+
+def test_same_remark_is_replaced_on_second_submit():
+    report = _report()
+    remark = {
+        "kind": "comment_contradicts_code",
+        "fact_ids": ["step_1", "c13"],
+        "text": "Комментарий c13 спорит с step_1.",
+    }
+    submit_report(report, _ok_sections(), [remark])
+    remark["text"] = "Комментарий c13 не совпадает с кодом step_1."
+    submit_report(report, [], [remark])
+    assert len(report["model_remarks"]) == 1
+    assert "не совпадает" in report["model_remarks"][0]["text"]
+
+
 def test_unknown_fact_id_is_rejected():
     report = _report()
     result = submit_report(
